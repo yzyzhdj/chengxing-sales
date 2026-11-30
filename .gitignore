@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+*.local
+*.log
+*.tsbuildinfo
+apps/server/data/
+apps/server/prisma/migrations/dev*
+playwright-report/
+test-results/
+coverage/
+.trae/
+.DS_Store

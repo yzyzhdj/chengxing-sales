@@ -1,0 +1,37 @@
+{
+  "name": "chengxing-sales-management",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/server",
+    "apps/web",
+    "packages/contracts"
+  ],
+  "scripts": {
+    "dev": "npm run build -w @chengxing/contracts && concurrently -n server,web -c blue,cyan \"npm run dev -w @chengxing/server\" \"npm run dev -w @chengxing/web\"",
+    "build": "npm run build -w @chengxing/contracts && npm run build -w @chengxing/server && npm run build -w @chengxing/web",
+    "start": "npm run start -w @chengxing/server",
+    "typecheck": "npm run build -w @chengxing/contracts && npm run typecheck -w @chengxing/server && npm run typecheck -w @chengxing/web",
+    "lint": "eslint .",
+    "test": "npm run test -w @chengxing/server && npm run test -w @chengxing/web",
+    "test:e2e": "playwright test",
+    "db:generate": "npm run db:generate -w @chengxing/server",
+    "db:migrate": "npm run db:migrate -w @chengxing/server",
+    "db:seed": "npm run db:seed -w @chengxing/server"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^20.17.10",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.17.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "globals": "^15.14.0",
+    "light-my-request": "6.6.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

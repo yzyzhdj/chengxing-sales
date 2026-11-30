@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SALES
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum OrderStatus {
+  PENDING
+  SIGNED
+  COMPLETED
+  CANCELLED
+}
+
+enum CustomerLevel {
+  A
+  B
+  C
+}
+
+model User {
+  id           String     @id @default(cuid())
+  username     String     @unique @db.VarChar(50)
+  passwordHash String
+  name         String     @db.VarChar(30)
+  role         Role       @default(SALES)
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  sessions     Session[]
+  customers    Customer[]
+  orders       SalesOrder[]
+  visits       Visit[]
+
+  @@index([status, role])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique @db.Char(64)
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Customer {
+  id           String        @id @default(cuid())
+  code         String        @unique @db.VarChar(50)
+  name         String        @db.VarChar(100)
+  industry     String?       @db.VarChar(50)
+  region       String?       @db.VarChar(50)
+  source       String?       @db.VarChar(30)
+  level        CustomerLevel
+  contactName  String        @db.VarChar(30)
+  phone        String        @db.VarChar(30)
+  address      String?       @db.VarChar(200)
+  ownerId      String
+  nextFollowUp DateTime?     @db.Date
+  remark       String?       @db.VarChar(1000)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  orders       SalesOrder[]
+  visits       Visit[]
+
+  @@index([ownerId, deletedAt])
+  @@index([level, deletedAt])
+  @@index([source, deletedAt])
+  @@index([nextFollowUp, deletedAt])
+  @@index([createdAt, deletedAt])
+  @@map("customers")
+}
+
+model SalesOrder {
+  id             String      @id @default(cuid())
+  orderNo        String      @unique @db.VarChar(50)
+  customerId     String
+  ownerId        String
+  name           String      @db.VarChar(150)
+  amount         Decimal     @db.Decimal(14, 2)
+  status         OrderStatus
+  signDate       DateTime?   @db.Date
+  expectedDate   DateTime?   @db.Date
+  productSummary String?     @db.VarChar(500)
+  remark         String?     @db.VarChar(1000)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  deletedAt      DateTime?
+  customer       Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  owner          User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, deletedAt])
+  @@index([ownerId, deletedAt])
+  @@index([status, deletedAt])
+  @@index([signDate, deletedAt])
+  @@index([createdAt, deletedAt])
+  @@map("sales_orders")
+}
+
+model Visit {
+  id         String    @id @default(cuid())
+  customerId String
+  ownerId    String
+  visitAt    DateTime
+  method     String    @db.VarChar(30)
+  contactName String   @db.VarChar(30)
+  content    String    @db.VarChar(2000)
+  result     String?   @db.VarChar(1000)
+  nextPlan   String?   @db.VarChar(1000)
+  nextVisitAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  owner      User      @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, deletedAt])
+  @@index([ownerId, deletedAt])
+  @@index([visitAt, deletedAt])
+  @@map("visits")
+}
