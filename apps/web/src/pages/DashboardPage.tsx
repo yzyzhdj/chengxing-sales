@@ -2,15 +2,19 @@ import {
   AccountBookOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
+  DollarOutlined,
+  PercentageOutlined,
   ReloadOutlined,
+  RiseOutlined,
   ShoppingCartOutlined,
   TeamOutlined,
   UserAddOutlined,
+  WalletOutlined,
 } from '@ant-design/icons';
 import { ORDER_STATUS_LABELS, ORDER_STATUSES } from '@chengxing/contracts';
 import type { DashboardDTO, OrderStatus } from '@chengxing/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, Skeleton } from 'antd';
+import { Button, Empty, Segmented, Skeleton } from 'antd';
 import type { EChartsOption } from 'echarts';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -21,7 +25,7 @@ import { useAuth } from '../auth/AuthContext';
 import PageHeader from '../components/PageHeader';
 import { OwnerSelect } from '../components/Selects';
 import { ErrorState } from '../components/States';
-import { formatCompactCurrency, formatCurrency, formatDate, formatDateTime } from '../utils/format';
+import { formatCompactCurrency, formatCurrency, formatDate, formatDateTime, formatPercent } from '../utils/format';
 
 const EChart = lazy(() => import('../components/EChart'));
 
@@ -46,8 +50,9 @@ export default function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [ownerId, setOwnerId] = useState<string>();
+  const [period, setPeriod] = useState<'all' | 'month'>('all');
   const isAdmin = user?.role === 'ADMIN';
-  const params = useMemo(() => ({ ownerId: isAdmin ? ownerId : undefined }), [isAdmin, ownerId]);
+  const params = useMemo(() => ({ ownerId: isAdmin ? ownerId : undefined, period }), [isAdmin, ownerId, period]);
   const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: queryKeys.dashboard(params),
     queryFn: () => apiFetch<DashboardDTO>(`/dashboard/summary${buildQuery(params)}`),
@@ -99,6 +104,18 @@ export default function DashboardPage() {
       },
     ];
   }, [data]);
+
+  const financeMetrics = useMemo<Metric[]>(() => {
+    if (!data) return [];
+    const finance = data.finance;
+    const scope = period === 'month' ? '本月签约订单' : '全部签约订单';
+    return [
+      { title: '应收总额', value: formatCurrency(finance.receivableTotal), note: `${scope}应收余额（订单金额 − 已收）`, icon: <DollarOutlined />, color: '#f5222d', soft: '#fff1f0', currency: true },
+      { title: '应付总额', value: formatCurrency(finance.payableTotal), note: period === 'month' ? '本月采购应付余额（采购金额 − 已付）' : '全部采购应付余额（采购金额 − 已付）', icon: <WalletOutlined />, color: '#fa8c16', soft: '#fff7e6', currency: true },
+      { title: '毛利总额', value: formatCurrency(finance.grossProfitTotal), note: `${scope}毛利合计（订单金额 − 成本）`, icon: <RiseOutlined />, color: '#52c41a', soft: '#f6ffed', currency: true },
+      { title: '毛利率', value: finance.grossMargin === null ? '—' : formatPercent(finance.grossMargin), note: `${scope}毛利 ÷ 订单金额`, icon: <PercentageOutlined />, color: '#722ed1', soft: '#f9f0ff' },
+    ];
+  }, [data, period]);
 
   const trendOption = useMemo<EChartsOption>(() => {
     const trend = data?.trend.slice(-6) || [];
@@ -183,6 +200,11 @@ export default function DashboardPage() {
         description="聚焦客户经营与签约表现，实时掌握销售业务进展"
         extra={
           <div className="dashboard-filters">
+            <Segmented
+              value={period}
+              onChange={(value) => setPeriod(value as 'all' | 'month')}
+              options={[{ label: '本月', value: 'month' }, { label: '累计', value: 'all' }]}
+            />
             {isAdmin && (
               <OwnerSelect
                 value={ownerId}
@@ -204,6 +226,31 @@ export default function DashboardPage() {
               <div className="metric-card" key={index}><Skeleton active paragraph={{ rows: 2 }} /></div>
             ))
           : metrics.map((metric) => (
+              <div
+                className="metric-card"
+                key={metric.title}
+                style={{ '--metric-color': metric.color, '--metric-soft': metric.soft } as CSSProperties}
+              >
+                <div className="metric-top">
+                  <span>{metric.title}</span>
+                  <span className="metric-icon">{metric.icon}</span>
+                </div>
+                <div className={`metric-value ${metric.currency ? 'metric-currency' : ''}`}>{metric.value}</div>
+                <div className="metric-note">{metric.note}</div>
+              </div>
+            ))}
+      </section>
+
+      <section className="metric-grid" aria-label="财务指标">
+        <div className="dashboard-card-header" style={{ gridColumn: '1 / -1', marginBottom: -8 }}>
+          <h3>财务概览</h3>
+          <span>{period === 'month' ? '本月口径（按签约月份归集）' : '累计口径'}</span>
+        </div>
+        {isLoading || !data
+          ? Array.from({ length: 4 }, (_, index) => (
+              <div className="metric-card" key={index}><Skeleton active paragraph={{ rows: 2 }} /></div>
+            ))
+          : financeMetrics.map((metric) => (
               <div
                 className="metric-card"
                 key={metric.title}

@@ -11,6 +11,7 @@ export const queryKeys = {
   orders: {
     lists: () => ['orders', 'list'] as const,
     list: (params: object) => ['orders', 'list', params] as const,
+    detail: (id: string) => ['orders', 'detail', id] as const,
   },
   visits: {
     lists: () => ['visits', 'list'] as const,
@@ -20,5 +21,15 @@ export const queryKeys = {
     lists: () => ['users', 'list'] as const,
     list: (params: object) => ['users', 'list', params] as const,
     options: ['users', 'options'] as const,
+  },
+  suppliers: {
+    lists: () => ['suppliers', 'list'] as const,
+    list: (params: object) => ['suppliers', 'list', params] as const,
+    options: (keyword: string) => ['suppliers', 'options', keyword] as const,
+  },
+  purchaseOrders: {
+    lists: () => ['purchaseOrders', 'list'] as const,
+    list: (params: object) => ['purchaseOrders', 'list', params] as const,
+    detail: (id: string) => ['purchaseOrders', 'detail', id] as const,
   },
 };

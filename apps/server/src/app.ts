@@ -14,8 +14,14 @@ import { authRoutes, loadSession } from './modules/auth.js';
 import { customerRoutes } from './modules/customers.js';
 import { dashboardRoutes } from './modules/dashboard.js';
 import { orderRoutes } from './modules/orders.js';
+import { paymentRoutes } from './modules/payments.js';
+import { purchaseOrderRoutes } from './modules/purchase-orders.js';
+import { receiptRoutes } from './modules/receipts.js';
+import { supplierRoutes } from './modules/suppliers.js';
 import { userRoutes } from './modules/users.js';
 import { visitRoutes } from './modules/visits.js';
+import { wecomRoutes } from './modules/wecom.js';
+import { wecomAuthRoutes } from './modules/wecom-auth.js';
 
 export async function buildApp(options: { logger?: boolean } = {}): Promise<FastifyInstance> {
   const app = Fastify({
@@ -60,7 +66,7 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2002') {
         const target = Array.isArray(error.meta?.target) ? error.meta.target.join(',') : String(error.meta?.target ?? '');
-        const message = target.includes('username') ? '用户名已存在' : target.includes('orderNo') ? '订单编号已存在' : target.includes('code') ? '客户编号已存在' : '唯一编号已存在';
+        const message = target.includes('username') ? '用户名已存在' : target.includes('wecomUserId') ? '该企业微信账号已绑定其他用户' : target.includes('orderNo') ? '订单编号已存在' : target.includes('code') ? '客户编号已存在' : '唯一编号已存在';
         return reply.code(409).send({ code: 'DUPLICATE_RESOURCE', message });
       }
       if (error.code === 'P2025') return reply.code(404).send({ code: 'NOT_FOUND', message: '记录不存在' });
@@ -78,11 +84,17 @@ export async function buildApp(options: { logger?: boolean } = {}): Promise<Fast
 
   app.get('/api/health', async () => ({ status: 'ok', timestamp: new Date().toISOString() }));
   await app.register(authRoutes);
+  await app.register(wecomAuthRoutes);
+  await app.register(wecomRoutes);
   await app.register(userRoutes);
   await app.register(customerRoutes);
   await app.register(orderRoutes);
   await app.register(visitRoutes);
   await app.register(dashboardRoutes);
+  await app.register(supplierRoutes);
+  await app.register(purchaseOrderRoutes);
+  await app.register(receiptRoutes);
+  await app.register(paymentRoutes);
 
   if (config.nodeEnv === 'production') {
     await app.register(fastifyStatic, { root: config.webDist, prefix: '/' });

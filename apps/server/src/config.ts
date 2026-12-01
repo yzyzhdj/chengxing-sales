@@ -20,5 +20,12 @@ export const config = {
   cookieSecure: process.env.COOKIE_SECURE === 'true',
   trustProxy: process.env.TRUST_PROXY === 'true',
   sessionDays: Math.max(1, numberFromEnv(process.env.SESSION_DAYS, 7)),
+  // 企业微信对接（未配置时相关能力自动禁用，不影响既有账号密码登录）
+  publicBaseUrl: (process.env.PUBLIC_BASE_URL ?? '').replace(/\/+$/, ''),
+  wecomCorpId: process.env.WECOM_CORP_ID ?? '',
+  wecomAgentId: process.env.WECOM_AGENT_ID ?? '',
+  wecomSecret: process.env.WECOM_SECRET ?? '',
+  wecomAutoCreateUser: process.env.WECOM_AUTO_CREATE_USER === 'true',
+  wecomReminderToken: process.env.WECOM_REMINDER_TOKEN ?? '',
   webDist: path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../web/dist'),
 } as const;

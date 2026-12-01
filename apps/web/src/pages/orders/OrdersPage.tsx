@@ -1,4 +1,4 @@
-import { DeleteOutlined, DownloadOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { DeleteOutlined, DownloadOutlined, EditOutlined, FundOutlined, PlusOutlined } from '@ant-design/icons';
 import { ORDER_STATUSES, ORDER_STATUS_LABELS } from '@chengxing/contracts';
 import type { OrderDTO, OrderStatus, Paginated } from '@chengxing/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,8 +14,9 @@ import PageHeader from '../../components/PageHeader';
 import ResponsiveList from '../../components/ResponsiveList';
 import { CustomerSelect, OwnerSelect } from '../../components/Selects';
 import { ErrorState } from '../../components/States';
-import { formatCurrency, formatDate, orderStatusColors } from '../../utils/format';
+import { formatCurrency, formatDate, formatPercent, orderStatusColors } from '../../utils/format';
 import { getErrorMessage } from '../../utils/form';
+import OrderDetailDrawer from './OrderDetailDrawer';
 import OrderFormDrawer from './OrderFormDrawer';
 
 interface Filters {
@@ -40,6 +41,7 @@ export default function OrdersPage() {
   const [signRange, setSignRange] = useState<DateRange>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<OrderDTO | null>(null);
+  const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string>();
 
   const filterParams = useMemo(() => ({
@@ -89,16 +91,22 @@ export default function OrdersPage() {
       title: '客户', dataIndex: ['customer', 'name'], width: 210,
       render: (value, record) => <Link className="table-primary" to={`/customers/${record.customerId}`}>{value}</Link>,
     },
-    { title: '订单金额', dataIndex: 'amount', width: 150, align: 'right', render: (value) => <span className="amount-text">{formatCurrency(value)}</span> },
+    { title: '订单金额', dataIndex: 'amount', width: 140, align: 'right', render: (value) => <span className="amount-text">{formatCurrency(value)}</span> },
+    { title: '成本', dataIndex: 'costAmount', width: 110, align: 'right', render: (value: number) => formatCurrency(value) },
+    { title: '毛利', dataIndex: 'grossProfit', width: 110, align: 'right', render: (value: number) => formatCurrency(value) },
+    { title: '毛利率', dataIndex: 'grossMargin', width: 95, align: 'right', render: (value: number | null) => (value === null ? '—' : formatPercent(value)) },
+    { title: '已收', dataIndex: 'receivedAmount', width: 110, align: 'right', render: (value: number) => formatCurrency(value) },
+    { title: '应收', dataIndex: 'receivable', width: 110, align: 'right', render: (value: number) => <span className={value > 0 ? 'amount-negative' : ''}>{formatCurrency(value)}</span> },
     { title: '状态', dataIndex: 'status', width: 100, render: (value: OrderStatus) => <Tag color={orderStatusColors[value]}>{ORDER_STATUS_LABELS[value]}</Tag> },
     { title: '签约日期', dataIndex: 'signDate', width: 120, render: formatDate },
     { title: '预计签约', dataIndex: 'expectedDate', width: 120, render: formatDate },
     { title: '负责人', dataIndex: ['owner', 'name'], width: 100 },
     { title: '产品摘要', dataIndex: 'productSummary', width: 190, render: (value) => value ? <Typography.Text ellipsis={{ tooltip: value }} style={{ width: 170 }}>{value}</Typography.Text> : '—' },
     {
-      title: '操作', key: 'actions', width: 140, fixed: 'right',
+      title: '操作', key: 'actions', width: 200, fixed: 'right',
       render: (_, record) => (
         <div className="table-actions">
+          <Button type="link" size="small" icon={<FundOutlined />} onClick={() => setDetailOrderId(record.id)}>财务</Button>
           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(record)}>编辑</Button>
           <Popconfirm
             title="删除订单"
@@ -174,7 +182,7 @@ export default function OrdersPage() {
             dataSource={data?.items || []}
             columns={columns}
             loading={isFetching}
-            scrollX={1640}
+            scrollX={2220}
             emptyText="暂无符合条件的订单"
             pagination={{
               current: filters.page,
@@ -202,6 +210,7 @@ export default function OrdersPage() {
                   <div className="record-field record-field-full"><span className="record-field-label">备注</span><span className="record-field-value">{record.remark || '—'}</span></div>
                 </div>
                 <div className="record-actions">
+                  <Button type="link" size="small" icon={<FundOutlined />} onClick={() => setDetailOrderId(record.id)}>财务</Button>
                   <Button type="link" size="small" icon={<EditOutlined />} onClick={() => openEdit(record)}>编辑</Button>
                   <Popconfirm title="删除订单" description={`确定删除订单“${record.orderNo}”吗？`} okText="确认删除" cancelText="取消" okButtonProps={{ danger: true }} onConfirm={() => { setDeletingId(record.id); deleteMutation.mutate(record); }}>
                     <Button type="link" size="small" danger icon={<DeleteOutlined />} loading={deletingId === record.id && deleteMutation.isPending}>删除</Button>
@@ -213,6 +222,7 @@ export default function OrdersPage() {
         </div>
       )}
       <OrderFormDrawer open={formOpen} order={editing} onClose={() => setFormOpen(false)} />
+      <OrderDetailDrawer orderId={detailOrderId} onClose={() => setDetailOrderId(null)} />
     </div>
   );
 }

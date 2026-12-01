@@ -1,4 +1,4 @@
-import { EditOutlined, KeyOutlined, PlusOutlined, StopOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { EditOutlined, KeyOutlined, PlusOutlined, StopOutlined, CheckCircleOutlined, WechatWorkOutlined } from '@ant-design/icons';
 import {
   resetPasswordSchema,
   ROLE_LABELS,
@@ -7,8 +7,9 @@ import {
   USER_ROLES,
   USER_STATUS_LABELS,
   USER_STATUSES,
+  wecomBindSchema,
 } from '@chengxing/contracts';
-import type { Paginated, Role, UserBrief, UserCreateInput, UserStatus, UserUpdateInput } from '@chengxing/contracts';
+import type { Paginated, Role, SessionUser, UserBrief, UserCreateInput, UserStatus, UserUpdateInput } from '@chengxing/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Form, Input, Modal, Popconfirm, Select, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -49,14 +50,16 @@ export default function UsersPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<UserBrief | null>(null);
   const [resetting, setResetting] = useState<UserBrief | null>(null);
+  const [binding, setBinding] = useState<SessionUser | null>(null);
   const [createForm] = Form.useForm<CreateValues>();
   const [editForm] = Form.useForm<EditValues>();
   const [resetForm] = Form.useForm<ResetValues>();
+  const [bindForm] = Form.useForm<{ wecomUserId?: string }>();
   const params = useMemo(() => ({ page, pageSize }), [page, pageSize]);
 
   const { data, isFetching, error, refetch } = useQuery({
     queryKey: queryKeys.users.list(params),
-    queryFn: () => apiFetch<Paginated<UserBrief>>(`/users${buildQuery(params)}`),
+    queryFn: () => apiFetch<Paginated<SessionUser>>(`/users${buildQuery(params)}`),
     placeholderData: keepPreviousData,
   });
 
@@ -108,6 +111,19 @@ export default function UsersPage() {
     onError: (error) => handleError(resetForm, error),
   });
 
+  const bindMutation = useMutation({
+    mutationFn: ({ id, wecomUserId }: { id: string; wecomUserId: string | null }) =>
+      apiFetch<SessionUser>(`/users/${id}/wecom`, { method: 'PATCH', body: { wecomUserId } }),
+    onSuccess: () => {
+      message.success('企业微信绑定已更新');
+      invalidateUsers();
+      setBinding(null);
+    },
+    onError: (error) => {
+      if (!applyApiFieldErrors(bindForm, error)) message.error(getErrorMessage(error));
+    },
+  });
+
   useEffect(() => {
     if (createOpen) {
       createForm.resetFields();
@@ -126,13 +142,24 @@ export default function UsersPage() {
     if (resetting) resetForm.resetFields();
   }, [resetting, resetForm]);
 
-  const columns = useMemo<ColumnsType<UserBrief>>(() => [
+  useEffect(() => {
+    if (binding) {
+      bindForm.resetFields();
+      bindForm.setFieldsValue({ wecomUserId: binding.wecomUserId ?? '' });
+    }
+  }, [binding, bindForm]);
+
+  const columns = useMemo<ColumnsType<SessionUser>>(() => [
     { title: '登录账号', dataIndex: 'username', width: 190, render: (value) => <span className="table-primary">{value}</span> },
     { title: '姓名', dataIndex: 'name', width: 160 },
     { title: '角色', dataIndex: 'role', width: 130, render: (value: Role) => <Tag color={roleColors[value]}>{ROLE_LABELS[value]}</Tag> },
     { title: '状态', dataIndex: 'status', width: 110, render: (value: UserStatus) => <Tag color={userStatusColors[value]}>{USER_STATUS_LABELS[value]}</Tag> },
     {
-      title: '操作', key: 'actions', width: 310, fixed: 'right',
+      title: '企业微信', dataIndex: 'wecomUserId', width: 180,
+      render: (value: string | null) => value ? <Tag color="green">{value}</Tag> : <Tag>未绑定</Tag>,
+    },
+    {
+      title: '操作', key: 'actions', width: 430, fixed: 'right',
       render: (_, record) => (
         <div className="table-actions">
           <Button type="link" size="small" icon={<EditOutlined />} onClick={() => setEditing(record)}>编辑</Button>
@@ -149,6 +176,7 @@ export default function UsersPage() {
             </Button>
           </Popconfirm>
           <Button type="link" size="small" icon={<KeyOutlined />} onClick={() => setResetting(record)}>重置密码</Button>
+          <Button type="link" size="small" icon={<WechatWorkOutlined />} onClick={() => setBinding(record)}>绑定企微</Button>
         </div>
       ),
     },
@@ -163,11 +191,11 @@ export default function UsersPage() {
       />
       {error && !data ? <ErrorState error={error} onRetry={() => void refetch()} /> : (
         <div className="list-panel">
-          <ResponsiveList<UserBrief>
+          <ResponsiveList<SessionUser>
             dataSource={data?.items || []}
             columns={columns}
             loading={isFetching}
-            scrollX={850}
+            scrollX={1070}
             emptyText="暂无团队账号"
             pagination={{
               current: page,
@@ -188,6 +216,7 @@ export default function UsersPage() {
                 <div className="record-grid">
                   <div className="record-field"><span className="record-field-label">角色</span><span className="record-field-value"><Tag color={roleColors[record.role]}>{ROLE_LABELS[record.role]}</Tag></span></div>
                   <div className="record-field"><span className="record-field-label">账号状态</span><span className="record-field-value">{USER_STATUS_LABELS[record.status]}</span></div>
+                  <div className="record-field"><span className="record-field-label">企业微信</span><span className="record-field-value">{record.wecomUserId || '未绑定'}</span></div>
                 </div>
                 <div className="record-actions">
                   <Button type="link" size="small" icon={<EditOutlined />} onClick={() => setEditing(record)}>编辑</Button>
@@ -195,6 +224,7 @@ export default function UsersPage() {
                     <Button type="link" size="small" danger={record.status === 'ACTIVE'}>{record.status === 'ACTIVE' ? '停用' : '启用'}</Button>
                   </Popconfirm>
                   <Button type="link" size="small" icon={<KeyOutlined />} onClick={() => setResetting(record)}>重置密码</Button>
+                  <Button type="link" size="small" icon={<WechatWorkOutlined />} onClick={() => setBinding(record)}>绑定企微</Button>
                 </div>
               </article>
             )}
@@ -313,6 +343,36 @@ export default function UsersPage() {
             ]}
           >
             <Input.Password placeholder="请再次输入新密码" autoComplete="new-password" maxLength={72} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`绑定企业微信${binding ? ` · ${binding.name}` : ''}`}
+        open={!!binding}
+        onCancel={() => setBinding(null)}
+        onOk={() => bindForm.submit()}
+        okText="保存绑定"
+        cancelText="取消"
+        confirmLoading={bindMutation.isPending}
+        destroyOnClose
+      >
+        <Form
+          form={bindForm}
+          layout="vertical"
+          className="modal-form"
+          onFinish={(values) => {
+            const raw = values.wecomUserId?.trim() || null;
+            const parsed = validateWithSchema(wecomBindSchema, { wecomUserId: raw }, bindForm);
+            if (parsed && binding && !bindMutation.isPending) bindMutation.mutate({ id: binding.id, wecomUserId: parsed.wecomUserId ?? null });
+          }}
+        >
+          <Form.Item
+            name="wecomUserId"
+            label="企业微信 UserID"
+            extra="填写该成员在企业微信通讯录中的 UserID（成员账号）；留空表示解绑。绑定后该成员可在企业微信工作台直接免登。"
+          >
+            <Input placeholder="例如 zhangsan" maxLength={64} autoComplete="off" />
           </Form.Item>
         </Form>
       </Modal>

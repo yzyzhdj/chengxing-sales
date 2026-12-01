@@ -34,6 +34,13 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       SESSION_DAYS: ${SESSION_DAYS:-7}
+      # 企业微信对接（留空即禁用，不影响账号密码登录）
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      WECOM_CORP_ID: ${WECOM_CORP_ID:-}
+      WECOM_AGENT_ID: ${WECOM_AGENT_ID:-}
+      WECOM_SECRET: ${WECOM_SECRET:-}
+      WECOM_AUTO_CREATE_USER: ${WECOM_AUTO_CREATE_USER:-false}
+      WECOM_REMINDER_TOKEN: ${WECOM_REMINDER_TOKEN:-}
       TZ: Asia/Shanghai
     ports:
       - "${APP_PORT:-3000}:3000"

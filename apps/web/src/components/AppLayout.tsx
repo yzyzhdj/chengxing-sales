@@ -6,7 +6,10 @@ import {
   LogoutOutlined,
   MenuOutlined,
   ShoppingCartOutlined,
+  ShoppingOutlined,
+  ShopOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
   UserOutlined,
 } from '@ant-design/icons';
 import { ROLE_LABELS } from '@chengxing/contracts';
@@ -23,8 +26,11 @@ const { Header, Sider, Content } = Layout;
 
 const pageTitles: Record<string, string> = {
   '/dashboard': '数据看板',
+  '/quick-entry': '快捷录入',
   '/customers': '客户管理',
   '/orders': '订单管理',
+  '/purchases': '采购管理',
+  '/suppliers': '供应商管理',
   '/visits': '拜访管理',
   '/users': '账号管理',
 };
@@ -47,8 +53,11 @@ export default function AppLayout() {
 
   const menuItems: MenuProps['items'] = [
     { key: '/dashboard', icon: <DashboardOutlined />, label: '数据看板' },
+    { key: '/quick-entry', icon: <ThunderboltOutlined />, label: '快捷录入' },
     { key: '/customers', icon: <TeamOutlined />, label: '客户管理' },
     { key: '/orders', icon: <ShoppingCartOutlined />, label: '订单管理' },
+    { key: '/purchases', icon: <ShoppingOutlined />, label: '采购管理' },
+    { key: '/suppliers', icon: <ShopOutlined />, label: '供应商管理' },
     { key: '/visits', icon: <CalendarOutlined />, label: '拜访管理' },
     ...(user?.role === 'ADMIN' ? [{ key: '/users', icon: <UserOutlined />, label: '账号管理' }] : []),
   ];

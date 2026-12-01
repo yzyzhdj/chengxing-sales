@@ -391,6 +391,86 @@ a:hover {
   box-shadow: 0 5px 18px rgb(29 57 89 / 4%);
 }
 
+.quick-entry-panel {
+  padding: 8px 20px 24px;
+}
+
+.quick-entry-panel .quick-entry-tabs > .ant-tabs-nav {
+  margin-bottom: 20px;
+}
+
+.quick-entry-panel .ant-form {
+  max-width: 720px;
+}
+
+.quick-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.quick-link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  background: #f8fafd;
+  border: 1px solid #e6edf5;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.quick-link-card:hover {
+  border-color: #91caff;
+  box-shadow: 0 4px 14px rgb(29 57 89 / 8%);
+}
+
+.quick-link-icon {
+  display: inline-flex;
+  font-size: 20px;
+  color: #1677ff;
+}
+
+.quick-link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.quick-link-text strong {
+  font-size: 14px;
+  color: #1f2d3d;
+}
+
+.quick-link-text span {
+  font-size: 12px;
+  color: #7a8aa0;
+}
+
+@media (max-width: 768px) {
+  .quick-links {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .quick-entry-panel {
+    padding: 4px 14px 20px;
+  }
+
+  .quick-entry-panel .quick-entry-tabs .ant-tabs-tab {
+    padding: 12px 10px;
+  }
+
+  .quick-entry-panel .ant-form {
+    max-width: none;
+  }
+}
+
 .responsive-table .ant-table {
   font-size: 13px;
 }
@@ -1033,6 +1113,23 @@ a:hover {
   box-shadow: 0 8px 20px rgb(22 119 255 / 22%);
 }
 
+.login-divider {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 18px 0;
+  font-size: 12px;
+  color: #9aa8ba;
+}
+
+.login-divider::before,
+.login-divider::after {
+  flex: 1;
+  height: 1px;
+  content: '';
+  background: #e6edf5;
+}
+
 .demo-account {
   margin-top: 24px;
   background: #f6faff;
@@ -1272,6 +1369,49 @@ a:hover {
 
   .dashboard-list {
     padding-inline: 16px;
+  }
+}
+
+/* 移动端触控优化：放大点按区域，提升表单与操作体验 */
+@media (max-width: 768px) {
+  .app-content .ant-btn:not(.ant-btn-sm):not(.ant-btn-link) {
+    min-height: 42px;
+  }
+
+  .table-actions .ant-btn,
+  .record-actions .ant-btn {
+    min-height: 38px;
+    padding-inline: 8px;
+  }
+
+  .ant-form-item .ant-input,
+  .ant-form-item .ant-input-affix-wrapper,
+  .ant-form-item .ant-input-number,
+  .ant-form-item .ant-picker,
+  .ant-form-item .ant-select .ant-select-selector {
+    min-height: 44px;
+    align-items: center;
+  }
+
+  .ant-form-item .ant-input-number-input,
+  .ant-form-item .ant-picker-input > input,
+  .ant-form-item .ant-select-selection-item,
+  .ant-form-item .ant-select-selection-placeholder {
+    min-height: 42px;
+    line-height: 42px;
+  }
+
+  .drawer-footer {
+    gap: 12px;
+  }
+
+  .drawer-footer .ant-btn {
+    flex: 1;
+    min-height: 46px;
+  }
+
+  .filter-controls .ant-btn {
+    min-height: 42px;
   }
 }
 

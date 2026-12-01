@@ -1,10 +1,12 @@
 import type { FastifyInstance } from 'fastify';
+import type { Prisma } from '@prisma/client';
 import { ORDER_STATUSES, type DashboardDTO } from '@chengxing/contracts';
 import { currentShanghaiMonthStart, nextShanghaiMonthStart, recentShanghaiMonths } from '../lib/dates.js';
 import { parseInput } from '../lib/errors.js';
+import { purchaseOrderAccessWhere } from '../lib/filters.js';
 import { requireUser } from '../lib/http.js';
 import { prisma } from '../lib/prisma.js';
-import { toCustomerDTO, toVisitDTO } from '../lib/serialize.js';
+import { round2, toCustomerDTO, toVisitDTO } from '../lib/serialize.js';
 import { dashboardQuerySchema } from '../lib/validation.js';
 import { authenticate } from './auth.js';
 
@@ -19,11 +21,15 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     const now = new Date();
     const monthStart = currentShanghaiMonthStart(now);
     const monthEnd = nextShanghaiMonthStart(monthStart);
+    const periodMonth = query.period === 'month';
+    const financeOrderScope: Prisma.SalesOrderWhereInput = { deletedAt: null, ...(ownerId ? { ownerId } : {}), status: { in: ['SIGNED', 'COMPLETED'] } };
+    // SALES 应付含本人负责或本人订单关联的采购单（FR-2/AC-7）；ADMIN 可按负责人筛选。
+    const financePOScope: Prisma.PurchaseOrderWhereInput = { deletedAt: null, ...purchaseOrderAccessWhere(actor, ownerId) };
     const months = recentShanghaiMonths(now, 6);
     const first = months[0]!;
     const last = months[months.length - 1]!;
 
-    const [customerTotal, monthNewCustomers, monthVisitCount, statusGroups, recentVisits, followUps, trendOrders] = await Promise.all([
+    const [customerTotal, monthNewCustomers, monthVisitCount, statusGroups, recentVisits, followUps, trendOrders, financeOrders, financePOs] = await Promise.all([
       prisma.customer.count({ where: scope }),
       prisma.customer.count({ where: { ...scope, createdAt: { gte: monthStart, lt: monthEnd } } }),
       prisma.visit.count({ where: { ...scope, visitAt: { gte: monthStart, lt: monthEnd } } }),
@@ -43,6 +49,14 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         },
         select: { status: true, amount: true, signDate: true, createdAt: true },
       }),
+      prisma.salesOrder.findMany({
+        where: { ...financeOrderScope, ...(periodMonth ? { signDate: { gte: monthStart, lt: monthEnd } } : {}) },
+        select: { id: true, amount: true, receivedAmount: true, costAmount: true },
+      }),
+      prisma.purchaseOrder.findMany({
+        where: financePOScope,
+        select: { id: true, amount: true, paidAmount: true, orderId: true, createdAt: true, order: { select: { signDate: true } } },
+      }),
     ]);
 
     const trend = months.map((month) => {
@@ -57,6 +71,29 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       return { month: month.month, signedAmount, orderCount };
     });
 
+    let receivableTotal = 0;
+    let grossProfitTotal = 0;
+    let orderAmountTotal = 0;
+    for (const order of financeOrders) {
+      const amount = Number(order.amount);
+      receivableTotal += amount - Number(order.receivedAmount);
+      grossProfitTotal += amount - Number(order.costAmount);
+      orderAmountTotal += amount;
+    }
+    let payableTotal = 0;
+    for (const po of financePOs) {
+      if (periodMonth) {
+        if (po.orderId) {
+          const signDate = po.order?.signDate;
+          if (!signDate || signDate < monthStart || signDate >= monthEnd) continue;
+        } else if (po.createdAt < monthStart || po.createdAt >= monthEnd) {
+          continue;
+        }
+      }
+      payableTotal += Number(po.amount) - Number(po.paidAmount);
+    }
+    const grossMargin = orderAmountTotal > 0 ? round2(grossProfitTotal / orderAmountTotal) : null;
+
     const statusCounts = new Map(statusGroups.map((group) => [group.status, group._count._all]));
     const result: DashboardDTO = {
       metrics: {
@@ -70,6 +107,12 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       statusDistribution: ORDER_STATUSES.map((status) => ({ status, count: statusCounts.get(status) ?? 0 })),
       recentVisits: recentVisits.map(toVisitDTO),
       followUps: followUps.map(toCustomerDTO),
+      finance: {
+        receivableTotal: round2(receivableTotal),
+        payableTotal: round2(payableTotal),
+        grossProfitTotal: round2(grossProfitTotal),
+        grossMargin,
+      },
     };
     return result;
   });

@@ -3,6 +3,7 @@ import {
   CUSTOMER_LEVELS,
   CUSTOMER_SOURCES,
   ORDER_STATUSES,
+  PURCHASE_ORDER_STATUSES,
   USER_ROLES,
   USER_STATUSES,
   VISIT_METHODS,
@@ -19,6 +20,14 @@ const optionalId = z.preprocess(
 const optionalCustomerId = z.preprocess(
   (value) => value === '' ? undefined : value,
   z.string().cuid('客户 ID 无效').optional(),
+);
+const optionalOrderId = z.preprocess(
+  (value) => value === '' ? undefined : value,
+  z.string().cuid('订单 ID 无效').optional(),
+);
+const optionalSupplierId = z.preprocess(
+  (value) => value === '' ? undefined : value,
+  z.string().cuid('供应商 ID 无效').optional(),
 );
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式应为 YYYY-MM-DD');
 
@@ -96,10 +105,44 @@ export const visitListQuerySchema = z.object({
   }
 });
 
-export const dashboardQuerySchema = z.object({ ownerId: optionalId });
+export const supplierListQuerySchema = z.object({
+  ...paginationShape,
+  keyword: optionalKeyword,
+});
+
+export const purchaseOrderFilterSchema = withDateRange({
+  keyword: optionalKeyword,
+  supplierId: optionalSupplierId,
+  orderId: optionalOrderId,
+  status: z.enum(PURCHASE_ORDER_STATUSES).optional(),
+  ownerId: optionalId,
+  startDate: dateOnly.optional(),
+  endDate: dateOnly.optional(),
+});
+
+export const purchaseOrderListQuerySchema = z.object({
+  ...paginationShape,
+  keyword: optionalKeyword,
+  supplierId: optionalSupplierId,
+  orderId: optionalOrderId,
+  status: z.enum(PURCHASE_ORDER_STATUSES).optional(),
+  ownerId: optionalId,
+  startDate: dateOnly.optional(),
+  endDate: dateOnly.optional(),
+}).superRefine((value, context) => {
+  if (value.startDate && value.endDate && value.startDate > value.endDate) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['endDate'], message: '结束日期不能早于开始日期' });
+  }
+});
+
+export const dashboardQuerySchema = z.object({
+  ownerId: optionalId,
+  period: z.enum(['month', 'all']).default('all'),
+});
 export const idParamSchema = z.object({ id: z.string().trim().min(1).max(50) });
 
 export type Pagination = { page: number; pageSize: number };
 export type CustomerFilter = z.infer<typeof customerFilterSchema>;
 export type OrderFilter = z.infer<typeof orderFilterSchema>;
 export type VisitFilter = z.infer<typeof visitFilterSchema>;
+export type PurchaseOrderFilter = z.infer<typeof purchaseOrderFilterSchema>;

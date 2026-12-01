@@ -4,12 +4,16 @@ import { Spin } from 'antd';
 import AppLayout from './components/AppLayout';
 import { FullPageLoader } from './components/States';
 import { useAuth } from './auth/AuthContext';
+import { defaultLandingPath } from './utils/landing';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const QuickEntryPage = lazy(() => import('./pages/quick-entry/QuickEntryPage'));
 const CustomersPage = lazy(() => import('./pages/customers/CustomersPage'));
 const CustomerDetailPage = lazy(() => import('./pages/customers/CustomerDetailPage'));
 const OrdersPage = lazy(() => import('./pages/orders/OrdersPage'));
+const PurchaseOrdersPage = lazy(() => import('./pages/purchases/PurchaseOrdersPage'));
+const SuppliersPage = lazy(() => import('./pages/suppliers/SuppliersPage'));
 const VisitsPage = lazy(() => import('./pages/visits/VisitsPage'));
 const UsersPage = lazy(() => import('./pages/users/UsersPage'));
 
@@ -36,14 +40,17 @@ export default function App() {
       <Route path="/login" element={withPageLoader(<LoginPage />)} />
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route index element={<Navigate to={defaultLandingPath()} replace />} />
           <Route path="/dashboard" element={withPageLoader(<DashboardPage />)} />
+          <Route path="/quick-entry" element={withPageLoader(<QuickEntryPage />)} />
           <Route path="/customers" element={withPageLoader(<CustomersPage />)} />
           <Route path="/customers/:id" element={withPageLoader(<CustomerDetailPage />)} />
           <Route path="/orders" element={withPageLoader(<OrdersPage />)} />
+          <Route path="/purchases" element={withPageLoader(<PurchaseOrdersPage />)} />
+          <Route path="/suppliers" element={withPageLoader(<SuppliersPage />)} />
           <Route path="/visits" element={withPageLoader(<VisitsPage />)} />
           <Route path="/users" element={<AdminRoute />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to={defaultLandingPath()} replace />} />
         </Route>
       </Route>
     </Routes>

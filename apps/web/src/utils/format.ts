@@ -1,4 +1,4 @@
-import type { CustomerLevel, OrderStatus, Role, UserStatus } from '@chengxing/contracts';
+import type { CustomerLevel, OrderStatus, PurchaseOrderStatus, Role, UserStatus } from '@chengxing/contracts';
 import dayjs from 'dayjs';
 
 const currencyFormatter = new Intl.NumberFormat('zh-CN', {
@@ -30,10 +30,21 @@ export function formatDateTime(value: string | null | undefined) {
   return date.isValid() ? date.format('YYYY-MM-DD HH:mm') : '—';
 }
 
+export function formatPercent(value: number | null | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : '—';
+}
+
 export const orderStatusColors: Record<OrderStatus, string> = {
   PENDING: 'gold',
   SIGNED: 'blue',
   COMPLETED: 'green',
+  CANCELLED: 'default',
+};
+
+export const purchaseStatusColors: Record<PurchaseOrderStatus, string> = {
+  PENDING: 'gold',
+  PARTIAL: 'blue',
+  PAID: 'green',
   CANCELLED: 'default',
 };
 

@@ -1,12 +1,22 @@
-import { CheckCircleFilled, LockOutlined, UserOutlined } from '@ant-design/icons';
+import { CheckCircleFilled, LockOutlined, UserOutlined, WechatWorkOutlined } from '@ant-design/icons';
 import { loginSchema } from '@chengxing/contracts';
+import { useQuery } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input } from 'antd';
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { apiFetch } from '../api/client';
 import Brand from '../components/Brand';
 import { FullPageLoader } from '../components/States';
 import { useAuth } from '../auth/AuthContext';
 import { applyApiFieldErrors, getErrorMessage, validateWithSchema } from '../utils/form';
+import { defaultLandingPath } from '../utils/landing';
+
+const WECOM_ERROR_TEXT: Record<string, string> = {
+  notmember: '当前企业微信账号不在可见范围内，无法登录',
+  unbound: '您的企业微信账号尚未绑定系统用户，请联系管理员',
+  disabled: '账号已停用，请联系管理员',
+  error: '企业微信登录失败，请重试或使用账号密码登录',
+};
 
 interface LoginValues {
   username: string;
@@ -20,10 +30,25 @@ export default function LoginPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/dashboard';
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || defaultLandingPath();
+
+  const [searchParams] = useSearchParams();
+  const wecomError = searchParams.get('wecom');
+  const { data: wecomStatus } = useQuery({
+    queryKey: ['auth', 'wecom', 'status'],
+    queryFn: () => apiFetch<{ enabled: boolean }>('/auth/wecom/status'),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const wecomEnabled = Boolean(wecomStatus?.enabled);
 
   if (loading) return <FullPageLoader tip="正在进入系统…" />;
   if (user) return <Navigate to={from} replace />;
+
+  const handleWecomLogin = () => {
+    const target = from.startsWith('/') ? from : defaultLandingPath();
+    window.location.assign(`/api/auth/wecom/authorize?target=${encodeURIComponent(target)}`);
+  };
 
   const handleSubmit = async (values: LoginValues) => {
     const parsed = validateWithSchema(loginSchema, values, form);
@@ -72,6 +97,9 @@ export default function LoginPage() {
           {sessionExpired && (
             <Alert className="login-alert" type="warning" showIcon message="登录状态已失效，请重新登录" />
           )}
+          {wecomError && WECOM_ERROR_TEXT[wecomError] && (
+            <Alert className="login-alert" type="error" showIcon message={WECOM_ERROR_TEXT[wecomError]} />
+          )}
           <Form<LoginValues>
             form={form}
             layout="vertical"
@@ -90,6 +118,14 @@ export default function LoginPage() {
               登 录
             </Button>
           </Form>
+          {wecomEnabled && (
+            <>
+              <div className="login-divider"><span>或</span></div>
+              <Button className="login-submit" block icon={<WechatWorkOutlined />} onClick={handleWecomLogin}>
+                企业微信一键登录
+              </Button>
+            </>
+          )}
           {import.meta.env.DEV && (
             <Alert
               className="demo-account"

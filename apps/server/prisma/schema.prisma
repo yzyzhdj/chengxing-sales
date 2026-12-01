@@ -30,6 +30,13 @@ enum CustomerLevel {
   C
 }
 
+enum PurchaseOrderStatus {
+  PENDING
+  PARTIAL
+  PAID
+  CANCELLED
+}
+
 model User {
   id           String     @id @default(cuid())
   username     String     @unique @db.VarChar(50)
@@ -37,13 +44,17 @@ model User {
   name         String     @db.VarChar(30)
   role         Role       @default(SALES)
   status       UserStatus @default(ACTIVE)
+  wecomUserId  String?    @unique @db.VarChar(64)
   lastLoginAt  DateTime?
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
-  sessions     Session[]
-  customers    Customer[]
-  orders       SalesOrder[]
-  visits       Visit[]
+  sessions        Session[]
+  customers       Customer[]
+  orders          SalesOrder[]
+  visits          Visit[]
+  purchaseOrders  PurchaseOrder[]
+  receiptsCreated Receipt[]
+  paymentsCreated Payment[]
 
   @@index([status, role])
   @@map("users")
@@ -98,6 +109,8 @@ model SalesOrder {
   ownerId        String
   name           String      @db.VarChar(150)
   amount         Decimal     @db.Decimal(14, 2)
+  costAmount     Decimal     @default(0) @db.Decimal(14, 2)
+  receivedAmount Decimal     @default(0) @db.Decimal(14, 2)
   status         OrderStatus
   signDate       DateTime?   @db.Date
   expectedDate   DateTime?   @db.Date
@@ -108,6 +121,8 @@ model SalesOrder {
   deletedAt      DateTime?
   customer       Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
   owner          User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  purchaseOrders PurchaseOrder[]
+  receipts       Receipt[]
 
   @@index([customerId, deletedAt])
   @@index([ownerId, deletedAt])
@@ -138,4 +153,90 @@ model Visit {
   @@index([ownerId, deletedAt])
   @@index([visitAt, deletedAt])
   @@map("visits")
+}
+
+model Supplier {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(100)
+  contactName String?  @db.VarChar(30)
+  phone       String?  @db.VarChar(30)
+  address     String?  @db.VarChar(200)
+  remark      String?  @db.VarChar(1000)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  purchaseOrders PurchaseOrder[]
+
+  @@index([deletedAt])
+  @@map("suppliers")
+}
+
+model PurchaseOrder {
+  id              String              @id @default(cuid())
+  purchaseNo      String              @unique @db.VarChar(50)
+  supplierId      String
+  orderId         String?
+  amount          Decimal             @db.Decimal(14, 2)
+  paidAmount      Decimal             @default(0) @db.Decimal(14, 2)
+  status          PurchaseOrderStatus @default(PENDING)
+  expectedPayDate DateTime?           @db.Date
+  actualPayDate   DateTime?           @db.Date
+  remark          String?             @db.VarChar(1000)
+  ownerId         String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  deletedAt       DateTime?
+
+  supplier Supplier        @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  order    SalesOrder?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  owner    User            @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  @@index([supplierId, deletedAt])
+  @@index([orderId, deletedAt])
+  @@index([ownerId, deletedAt])
+  @@index([status, deletedAt])
+  @@index([createdAt, deletedAt])
+  @@map("purchase_orders")
+}
+
+model Receipt {
+  id          String   @id @default(cuid())
+  orderId     String
+  amount      Decimal  @db.Decimal(14, 2)
+  receivedAt  DateTime @db.Date
+  method      String   @db.VarChar(30)
+  remark      String?  @db.VarChar(1000)
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  order     SalesOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdBy User       @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([orderId, deletedAt])
+  @@index([receivedAt, deletedAt])
+  @@map("receipts")
+}
+
+model Payment {
+  id              String   @id @default(cuid())
+  purchaseOrderId String
+  amount          Decimal  @db.Decimal(14, 2)
+  paidAt          DateTime @db.Date
+  method          String   @db.VarChar(30)
+  remark          String?  @db.VarChar(1000)
+  createdById     String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  deletedAt       DateTime?
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  createdBy     User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([purchaseOrderId, deletedAt])
+  @@index([paidAt, deletedAt])
+  @@map("payments")
 }

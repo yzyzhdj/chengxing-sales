@@ -44,6 +44,12 @@ export function recentShanghaiMonths(now = new Date(), count = 6) {
   });
 }
 
+/** 返回上海时区当天的日期字符串 YYYY-MM-DD（用于 actualPayDate 等"取当日"的场景，保证 NFR-3 时区一致）。 */
+export function shanghaiTodayDate(date = new Date()): string {
+  const { year, month, day } = shanghaiDateParts(date);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 export function dateOnlyStart(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
 }

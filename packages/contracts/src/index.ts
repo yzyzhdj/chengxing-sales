@@ -6,11 +6,14 @@ export const ORDER_STATUSES = ['PENDING', 'SIGNED', 'COMPLETED', 'CANCELLED'] as
 export const CUSTOMER_LEVELS = ['A', 'B', 'C'] as const;
 export const CUSTOMER_SOURCES = ['主动开发', '客户转介绍', '市场活动', '招投标信息', '合作伙伴', '其他'] as const;
 export const VISIT_METHODS = ['上门拜访', '电话沟通', '视频会议', '微信沟通', '其他'] as const;
+export const PURCHASE_ORDER_STATUSES = ['PENDING', 'PARTIAL', 'PAID', 'CANCELLED'] as const;
+export const PAYMENT_METHODS = ['银行转账', '现金', '支票', '其他'] as const;
 
 export type Role = (typeof USER_ROLES)[number];
 export type UserStatus = (typeof USER_STATUSES)[number];
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export type CustomerLevel = (typeof CUSTOMER_LEVELS)[number];
+export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
 
 export const ROLE_LABELS: Record<Role, string> = { ADMIN: '管理员', SALES: '销售人员' };
 export const USER_STATUS_LABELS: Record<UserStatus, string> = { ACTIVE: '正常', DISABLED: '已停用' };
@@ -18,6 +21,13 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   PENDING: '待签约',
   SIGNED: '已签约',
   COMPLETED: '已完成',
+  CANCELLED: '已取消',
+};
+
+export const PURCHASE_STATUS_LABELS: Record<PurchaseOrderStatus, string> = {
+  PENDING: '待付款',
+  PARTIAL: '部分付款',
+  PAID: '已完成',
   CANCELLED: '已取消',
 };
 
@@ -51,6 +61,15 @@ export const userUpdateSchema = z.object({
 
 export const resetPasswordSchema = z.object({
   password: z.string().min(8, '密码至少 8 位').max(72, '密码不能超过 72 位'),
+});
+
+export const wecomBindSchema = z.object({
+  wecomUserId: z
+    .string()
+    .trim()
+    .max(64, '企业微信 UserID 不能超过 64 位')
+    .regex(/^[A-Za-z0-9_.@-]*$/, '仅支持字母、数字及 _ . @ -')
+    .nullable(),
 });
 
 export const customerInputSchema = z.object({
@@ -97,6 +116,40 @@ export const visitInputSchema = z.object({
   nextVisitAt: z.string().datetime({ offset: true }).nullish(),
 });
 
+export const supplierInputSchema = z.object({
+  name: z.string().trim().min(2, '请输入供应商名称').max(100),
+  contactName: optionalText(30),
+  phone: optionalText(30),
+  address: optionalText(200),
+  remark: optionalText(1000),
+});
+
+export const purchaseOrderInputSchema = z.object({
+  purchaseNo: z.string().trim().min(1, '请输入采购单号').max(50),
+  supplierId: z.string().cuid('请选择供应商'),
+  orderId: z.string().cuid().nullish(),
+  ownerId: z.string().cuid().nullish(),
+  amount: z.coerce.number().positive('采购金额必须大于 0').max(999999999999.99, '采购金额超出范围'),
+  status: z.enum(PURCHASE_ORDER_STATUSES).default('PENDING'),
+  expectedPayDate: optionalDate,
+  actualPayDate: optionalDate,
+  remark: optionalText(1000),
+});
+
+export const receiptInputSchema = z.object({
+  amount: z.coerce.number().positive('收款金额必须大于 0').max(999999999999.99, '收款金额超出范围'),
+  receivedAt: dateOnly,
+  method: z.enum(PAYMENT_METHODS),
+  remark: optionalText(1000),
+});
+
+export const paymentInputSchema = z.object({
+  amount: z.coerce.number().positive('付款金额必须大于 0').max(999999999999.99, '付款金额超出范围'),
+  paidAt: dateOnly,
+  method: z.enum(PAYMENT_METHODS),
+  remark: optionalText(1000),
+});
+
 export interface UserBrief {
   id: string;
   username: string;
@@ -106,6 +159,7 @@ export interface UserBrief {
 }
 
 export interface SessionUser extends UserBrief {
+  wecomUserId: string | null;
   lastLoginAt: string | null;
 }
 
@@ -144,6 +198,11 @@ export interface OrderDTO {
   expectedDate: string | null;
   productSummary: string | null;
   remark: string | null;
+  costAmount: number;
+  receivedAmount: number;
+  grossProfit: number;
+  grossMargin: number | null;
+  receivable: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -170,11 +229,79 @@ export interface CustomerDetailDTO extends CustomerDTO {
   visits: VisitDTO[];
 }
 
+export interface SupplierDTO {
+  id: string;
+  name: string;
+  contactName: string | null;
+  phone: string | null;
+  address: string | null;
+  remark: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ReceiptDTO {
+  id: string;
+  orderId: string;
+  amount: number;
+  receivedAt: string;
+  method: string;
+  remark: string | null;
+  createdById: string;
+  createdAt: string;
+}
+
+export interface PaymentDTO {
+  id: string;
+  purchaseOrderId: string;
+  amount: number;
+  paidAt: string;
+  method: string;
+  remark: string | null;
+  createdById: string;
+  createdAt: string;
+}
+
+export interface PurchaseOrderDTO {
+  id: string;
+  purchaseNo: string;
+  supplierId: string;
+  supplier: { id: string; name: string };
+  orderId: string | null;
+  order: { id: string; orderNo: string; name: string } | null;
+  ownerId: string;
+  owner: UserBrief;
+  amount: number;
+  paidAmount: number;
+  payable: number;
+  status: PurchaseOrderStatus;
+  expectedPayDate: string | null;
+  actualPayDate: string | null;
+  remark: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PurchaseOrderDetailDTO extends PurchaseOrderDTO {
+  payments: PaymentDTO[];
+}
+
+export interface OrderDetailDTO extends OrderDTO {
+  receipts: ReceiptDTO[];
+}
+
 export interface Paginated<T> {
   items: T[];
   total: number;
   page: number;
   pageSize: number;
+}
+
+export interface FinanceSummary {
+  receivableTotal: number;
+  payableTotal: number;
+  grossProfitTotal: number;
+  grossMargin: number | null;
 }
 
 export interface DashboardDTO {
@@ -189,6 +316,7 @@ export interface DashboardDTO {
   statusDistribution: Array<{ status: OrderStatus; count: number }>;
   recentVisits: VisitDTO[];
   followUps: CustomerDTO[];
+  finance: FinanceSummary;
 }
 
 export interface ApiErrorBody {
@@ -202,3 +330,8 @@ export type OrderInput = z.infer<typeof orderInputSchema>;
 export type VisitInput = z.infer<typeof visitInputSchema>;
 export type UserCreateInput = z.infer<typeof userCreateSchema>;
 export type UserUpdateInput = z.infer<typeof userUpdateSchema>;
+export type WecomBindInput = z.infer<typeof wecomBindSchema>;
+export type SupplierInput = z.infer<typeof supplierInputSchema>;
+export type PurchaseOrderInput = z.infer<typeof purchaseOrderInputSchema>;
+export type ReceiptInput = z.infer<typeof receiptInputSchema>;
+export type PaymentInput = z.infer<typeof paymentInputSchema>;

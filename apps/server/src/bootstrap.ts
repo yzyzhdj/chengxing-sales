@@ -1,7 +1,8 @@
-import { CUSTOMER_LEVELS, CUSTOMER_SOURCES, VISIT_METHODS } from '@chengxing/contracts';
+import { CUSTOMER_LEVELS, CUSTOMER_SOURCES, PAYMENT_METHODS, VISIT_METHODS } from '@chengxing/contracts';
 import type { User } from '@prisma/client';
 import { config } from './config.js';
 import { shanghaiDateParts } from './lib/dates.js';
+import { recomputeOrderCost, recomputeOrderReceived, recomputePurchasePaid } from './lib/finance.js';
 import { hashPassword } from './lib/password.js';
 import { prisma } from './lib/prisma.js';
 
@@ -67,12 +68,12 @@ const projectNames = [
 
 export async function seedDemoData(force = false): Promise<void> {
   if (!force && !config.seedDemoData) return;
-  const [customerCount, orderCount, visitCount] = await Promise.all([
-    prisma.customer.count(), prisma.salesOrder.count(), prisma.visit.count(),
+  const [customerCount, orderCount, visitCount, supplierCount] = await Promise.all([
+    prisma.customer.count(), prisma.salesOrder.count(), prisma.visit.count(), prisma.supplier.count(),
   ]);
-  if (customerCount + orderCount + visitCount > 0) return;
 
-  const sales: User[] = [];
+  let sales: User[] = [];
+  if (customerCount + orderCount + visitCount === 0) {
   for (let index = 0; index < 3; index += 1) {
     const username = `sales0${index + 1}`;
     const existing = await prisma.user.findUnique({ where: { username } });
@@ -156,5 +157,84 @@ export async function seedDemoData(force = false): Promise<void> {
         updatedAt: visitAt,
       };
     }),
+  });
+  } else {
+    sales = await prisma.user.findMany({ where: { role: 'SALES', status: 'ACTIVE' } });
+  }
+
+  if (supplierCount === 0 && sales.length > 0) {
+    await seedFinanceData(sales);
+  }
+}
+
+async function seedFinanceData(sales: User[]): Promise<void> {
+  const supplierNames = ['深圳华腾软件有限公司', '上海云启数据服务有限公司', '北京智联信息技术有限公司', '成都数港科技有限公司', '广州天工智造有限公司'];
+  await prisma.supplier.createMany({
+    data: supplierNames.map((name, index) => ({
+      name,
+      contactName: ['王经理', '李总监', '张工', '陈总', '刘经理'][index % 5]!,
+      phone: `138${String(20000000 + index * 15413).padStart(8, '0')}`,
+      address: `${['深圳', '上海', '北京', '成都', '广州'][index]}市高新区（虚构地址）`,
+      remark: '演示数据：供应商及采购均为虚构内容。',
+    })),
+  });
+  const suppliers = await prisma.supplier.findMany({ where: { name: { in: supplierNames } } });
+  const orders = await prisma.salesOrder.findMany({
+    where: { status: { in: ['SIGNED', 'COMPLETED'] }, deletedAt: null },
+    orderBy: { createdAt: 'desc' }, take: 14,
+  });
+  if (orders.length === 0 || suppliers.length === 0) return;
+
+  await prisma.purchaseOrder.createMany({
+    data: orders.map((order, index) => ({
+      purchaseNo: `DEMO-PO-${String(index + 1).padStart(3, '0')}`,
+      supplierId: suppliers[index % suppliers.length]!.id,
+      orderId: order.id,
+      amount: (Number(order.amount) * (0.55 + (index % 5) * 0.05)).toFixed(2),
+      expectedPayDate: asDateOnly(new Date(order.createdAt.getTime() + 30 * DAY_MS)),
+      remark: '演示采购订单，用于成本归集与应付管理。',
+      ownerId: order.ownerId,
+      createdAt: order.createdAt,
+      updatedAt: order.createdAt,
+    })),
+  });
+
+  const purchaseOrders = await prisma.purchaseOrder.findMany({ where: { purchaseNo: { startsWith: 'DEMO-PO-' } } });
+  await prisma.receipt.createMany({
+    data: orders.slice(0, 9).map((order, index) => ({
+      orderId: order.id,
+      amount: (Number(order.amount) * [0.3, 0.5, 0.2, 0.6][index % 4]!).toFixed(2),
+      receivedAt: order.signDate ?? asDateOnly(order.createdAt),
+      method: PAYMENT_METHODS[index % PAYMENT_METHODS.length]!,
+      remark: '演示收款流水。',
+      createdById: sales[index % sales.length]!.id,
+      createdAt: order.createdAt,
+      updatedAt: order.createdAt,
+    })),
+  });
+  await prisma.payment.createMany({
+    data: purchaseOrders.slice(0, 7).map((po, index) => ({
+      purchaseOrderId: po.id,
+      amount: (Number(po.amount) * [0.5, 0.3, 0.8][index % 3]!).toFixed(2),
+      paidAt: asDateOnly(new Date(po.createdAt.getTime() + 15 * DAY_MS)),
+      method: PAYMENT_METHODS[index % PAYMENT_METHODS.length]!,
+      remark: '演示付款流水。',
+      createdById: sales[index % sales.length]!.id,
+      createdAt: po.createdAt,
+      updatedAt: po.createdAt,
+    })),
+  });
+
+  const orderIdsFromPO = (await prisma.purchaseOrder.findMany({ where: { deletedAt: null }, select: { orderId: true } }))
+    .map((po) => po.orderId).filter((id): id is string => !!id);
+  const orderIdsFromReceipt = (await prisma.receipt.findMany({ where: { deletedAt: null }, select: { orderId: true } }))
+    .map((r) => r.orderId);
+  const poIdsFromPayment = (await prisma.payment.findMany({ where: { deletedAt: null }, select: { purchaseOrderId: true } }))
+    .map((p) => p.purchaseOrderId);
+
+  await prisma.$transaction(async (tx) => {
+    for (const id of new Set(orderIdsFromPO)) await recomputeOrderCost(tx, id);
+    for (const id of new Set(orderIdsFromReceipt)) await recomputeOrderReceived(tx, id);
+    for (const id of new Set(poIdsFromPayment)) await recomputePurchasePaid(tx, id);
   });
 }

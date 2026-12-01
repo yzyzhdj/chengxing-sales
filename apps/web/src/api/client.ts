@@ -92,6 +92,7 @@ const exportNames: Record<string, string> = {
   customers: '客户列表',
   orders: '订单列表',
   visits: '拜访列表',
+  'purchase-orders': '采购订单',
 };
 
 function getFilename(response: Response, resource: string) {
@@ -110,7 +111,7 @@ function getFilename(response: Response, resource: string) {
   return `${exportNames[resource] || '数据导出'}_${date}.xlsx`;
 }
 
-export async function downloadExport(resource: 'customers' | 'orders' | 'visits', params: QueryParams = {}) {
+export async function downloadExport(resource: 'customers' | 'orders' | 'visits' | 'purchase-orders', params: QueryParams = {}) {
   const response = await performFetch(`/${resource}/export${buildQuery(params)}`, { method: 'GET' });
   await ensureSuccess(response);
   const blob = await response.blob();

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { resetPasswordSchema, userCreateSchema, userUpdateSchema } from '@chengxing/contracts';
+import { resetPasswordSchema, userCreateSchema, userUpdateSchema, wecomBindSchema } from '@chengxing/contracts';
 import { badRequest, conflict, notFound, parseInput } from '../lib/errors.js';
 import { requireAdmin } from '../lib/http.js';
 import { hashPassword } from '../lib/password.js';
@@ -72,5 +72,21 @@ export async function userRoutes(app: FastifyInstance): Promise<void> {
       prisma.session.deleteMany({ where: { userId: id } }),
     ]);
     return { success: true };
+  });
+
+  // 绑定 / 解绑企业微信账号（仅管理员）。传空表示解绑。
+  app.patch('/api/users/:id/wecom', async (request) => {
+    requireAdmin(request);
+    const { id } = parseInput(idParamSchema, request.params);
+    const { wecomUserId } = parseInput(wecomBindSchema, request.body);
+    const target = await prisma.user.findUnique({ where: { id }, select: { id: true } });
+    if (!target) throw notFound('用户不存在');
+    const normalized = wecomUserId?.trim() || null;
+    if (normalized) {
+      const occupied = await prisma.user.findFirst({ where: { wecomUserId: normalized, NOT: { id } }, select: { id: true } });
+      if (occupied) throw conflict('该企业微信账号已绑定其他用户', 'DUPLICATE_WECOM_USER');
+    }
+    const user = await prisma.user.update({ where: { id }, data: { wecomUserId: normalized } });
+    return { ...toSessionUser(user), createdAt: user.createdAt.toISOString() };
   });
 }
